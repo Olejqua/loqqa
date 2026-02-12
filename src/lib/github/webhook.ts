@@ -18,6 +18,7 @@ type HandleGithubWebhookDeps = {
   verifySignature: (payload: string, signatureHeader: string) => Promise<boolean>;
   upsertDelivery: (context: HandleContext) => Promise<DeliveryUpsertResult>;
   onPushEvent: (eventPayload: any, context: HandleContext) => Promise<void>;
+  onInstallationEvent: (eventPayload: any, context: HandleContext) => Promise<void>;
 };
 
 async function verifyGithubSignature(payload: string, signatureHeader: string): Promise<boolean> {
@@ -97,10 +98,15 @@ async function onPushEvent(eventPayload: any): Promise<void> {
   }
 }
 
+async function onInstallationEvent(): Promise<void> {
+  return;
+}
+
 const defaultDeps: HandleGithubWebhookDeps = {
   verifySignature: verifyGithubSignature,
   upsertDelivery,
-  onPushEvent
+  onPushEvent,
+  onInstallationEvent
 };
 
 export async function handleGithubWebhook(
@@ -130,6 +136,11 @@ export async function handleGithubWebhook(
 
   if (eventType === 'push') {
     await deps.onPushEvent(eventPayload, { deliveryId, eventType });
+    return Response.json({ ok: true, handled: true });
+  }
+
+  if (eventType === 'installation') {
+    await deps.onInstallationEvent(eventPayload, { deliveryId, eventType });
     return Response.json({ ok: true, handled: true });
   }
 

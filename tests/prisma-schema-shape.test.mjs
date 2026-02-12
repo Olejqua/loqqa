@@ -49,8 +49,10 @@ test('uses snake_case db mappings and relation indexes', () => {
   assert.match(schema, /@@map\("translation_keys"\)/);
   assert.match(schema, /@@map\("project_github_settings"\)/);
   assert.match(schema, /@@map\("github_delivery_events"\)/);
+  assert.match(schema, /githubInstallationId\s+BigInt\?/);
   assert.match(schema, /deliveryId\s+String\s+@unique/);
   assert.match(schema, /@@index\(\[projectId\]\)/);
+  assert.match(schema, /@@index\(\[githubInstallationId\]\)/);
   assert.match(schema, /@@index\(\[projectId, status\]\)/);
   assert.match(schema, /@@index\(\[organizationId, createdAt\]\)/);
 });
