@@ -10,13 +10,13 @@ importers:
     dependencies:
       '@ai-sdk/anthropic':
         specifier: ^3.0.43
-        version: 3.0.43(zod@3.24.1)
+        version: 3.0.43(zod@4.3.6)
       '@ai-sdk/google':
         specifier: ^3.0.29
-        version: 3.0.29(zod@3.24.1)
+        version: 3.0.29(zod@4.3.6)
       '@ai-sdk/openai':
         specifier: ^3.0.28
-        version: 3.0.28(zod@3.24.1)
+        version: 3.0.28(zod@4.3.6)
       '@clerk/nextjs':
         specifier: 6.37.3
         version: 6.37.3(next@16.1.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -25,7 +25,7 @@ importers:
         version: 6.2.1(prisma@6.2.1)
       ai:
         specifier: ^6.0.84
-        version: 6.0.84(zod@3.24.1)
+        version: 6.0.84(zod@4.3.6)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -51,8 +51,8 @@ importers:
         specifier: ^3.4.0
         version: 3.4.0
       zod:
-        specifier: 3.24.1
-        version: 3.24.1
+        specifier: 4.3.6
+        version: 4.3.6
     devDependencies:
       '@playwright/test':
         specifier: 1.58.2
@@ -3765,39 +3765,42 @@ packages:
   zod@3.24.1:
     resolution: {integrity: sha512-muH7gBL9sI1nciMZV67X5fTKKBLtwpZ5VBp1vsOQzj1MhrBZ4wlVCm3gedKZWLp0Oyel8sIGfeiz54Su+OVT+A==}
 
+  zod@4.3.6:
+    resolution: {integrity: sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==}
+
 snapshots:
 
-  '@ai-sdk/anthropic@3.0.43(zod@3.24.1)':
+  '@ai-sdk/anthropic@3.0.43(zod@4.3.6)':
     dependencies:
       '@ai-sdk/provider': 3.0.8
-      '@ai-sdk/provider-utils': 4.0.15(zod@3.24.1)
-      zod: 3.24.1
+      '@ai-sdk/provider-utils': 4.0.15(zod@4.3.6)
+      zod: 4.3.6
 
-  '@ai-sdk/gateway@3.0.44(zod@3.24.1)':
+  '@ai-sdk/gateway@3.0.44(zod@4.3.6)':
     dependencies:
       '@ai-sdk/provider': 3.0.8
-      '@ai-sdk/provider-utils': 4.0.15(zod@3.24.1)
+      '@ai-sdk/provider-utils': 4.0.15(zod@4.3.6)
       '@vercel/oidc': 3.1.0
-      zod: 3.24.1
+      zod: 4.3.6
 
-  '@ai-sdk/google@3.0.29(zod@3.24.1)':
+  '@ai-sdk/google@3.0.29(zod@4.3.6)':
     dependencies:
       '@ai-sdk/provider': 3.0.8
-      '@ai-sdk/provider-utils': 4.0.15(zod@3.24.1)
-      zod: 3.24.1
+      '@ai-sdk/provider-utils': 4.0.15(zod@4.3.6)
+      zod: 4.3.6
 
-  '@ai-sdk/openai@3.0.28(zod@3.24.1)':
+  '@ai-sdk/openai@3.0.28(zod@4.3.6)':
     dependencies:
       '@ai-sdk/provider': 3.0.8
-      '@ai-sdk/provider-utils': 4.0.15(zod@3.24.1)
-      zod: 3.24.1
+      '@ai-sdk/provider-utils': 4.0.15(zod@4.3.6)
+      zod: 4.3.6
 
-  '@ai-sdk/provider-utils@4.0.15(zod@3.24.1)':
+  '@ai-sdk/provider-utils@4.0.15(zod@4.3.6)':
     dependencies:
       '@ai-sdk/provider': 3.0.8
       '@standard-schema/spec': 1.1.0
       eventsource-parser: 3.0.6
-      zod: 3.24.1
+      zod: 4.3.6
 
   '@ai-sdk/provider@3.0.8':
     dependencies:
@@ -5467,13 +5470,13 @@ snapshots:
 
   agent-base@7.1.4: {}
 
-  ai@6.0.84(zod@3.24.1):
+  ai@6.0.84(zod@4.3.6):
     dependencies:
-      '@ai-sdk/gateway': 3.0.44(zod@3.24.1)
+      '@ai-sdk/gateway': 3.0.44(zod@4.3.6)
       '@ai-sdk/provider': 3.0.8
-      '@ai-sdk/provider-utils': 4.0.15(zod@3.24.1)
+      '@ai-sdk/provider-utils': 4.0.15(zod@4.3.6)
       '@opentelemetry/api': 1.9.0
-      zod: 3.24.1
+      zod: 4.3.6
 
   ajv-formats@3.0.1(ajv@8.17.1):
     optionalDependencies:
@@ -7463,3 +7466,5 @@ snapshots:
       zod: 3.24.1
 
   zod@3.24.1: {}
+
+  zod@4.3.6: {}
