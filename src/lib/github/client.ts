@@ -7,6 +7,13 @@ export type GithubRepositoryRef = {
   name: string;
 };
 
+export type GithubInstallationRepository = {
+  id: number;
+  owner: string;
+  name: string;
+  defaultBranch: string;
+};
+
 export type GithubClient = {
   listChangedFiles: (input: {
     repository: GithubRepositoryRef;
@@ -37,6 +44,9 @@ export type GithubClient = {
     title: string;
     body: string;
   }) => Promise<{ number: number; url: string }>;
+  listInstallationRepositories: (input: {
+    installationId: number | bigint;
+  }) => Promise<GithubInstallationRepository[]>;
 };
 
 type CreateGithubClientOptions = {
@@ -118,29 +128,14 @@ export function createGithubClient(options: CreateGithubClientOptions = {}): Git
     };
   }
 
-  async function getInstallationToken(repository: GithubRepositoryRef): Promise<string> {
-    const cacheKey = `${repository.owner}/${repository.name}`;
+  async function getInstallationTokenById(installationId: number): Promise<string> {
+    const cacheKey = `installation:${installationId}`;
     const cached = installationTokenCache.get(cacheKey);
     if (cached && cached.expiresAt.getTime() > now().getTime() + 30_000) {
       return cached.token;
     }
 
     const appJwt = createAppJwtFn(config, now());
-
-    const installationResponse = await requestJson(
-      `${baseUrl}/repos/${repository.owner}/${repository.name}/installation`,
-      { method: 'GET' },
-      appJwt
-    );
-
-    if (installationResponse.status >= 400) {
-      throw new Error(`GitHub installation lookup failed: ${installationResponse.status}`);
-    }
-
-    const installationId = installationResponse.data?.id;
-    if (typeof installationId !== 'number') {
-      throw new Error('GitHub installation lookup failed: missing installation id');
-    }
 
     const tokenResponse = await requestJson(
       `${baseUrl}/app/installations/${installationId}/access_tokens`,
@@ -167,6 +162,27 @@ export function createGithubClient(options: CreateGithubClientOptions = {}): Git
     });
 
     return token;
+  }
+
+  async function getInstallationToken(repository: GithubRepositoryRef): Promise<string> {
+    const appJwt = createAppJwtFn(config, now());
+
+    const installationResponse = await requestJson(
+      `${baseUrl}/repos/${repository.owner}/${repository.name}/installation`,
+      { method: 'GET' },
+      appJwt
+    );
+
+    if (installationResponse.status >= 400) {
+      throw new Error(`GitHub installation lookup failed: ${installationResponse.status}`);
+    }
+
+    const installationId = installationResponse.data?.id;
+    if (typeof installationId !== 'number') {
+      throw new Error('GitHub installation lookup failed: missing installation id');
+    }
+
+    return getInstallationTokenById(installationId);
   }
 
   return {
@@ -295,6 +311,40 @@ export function createGithubClient(options: CreateGithubClientOptions = {}): Git
         number: response.data?.number ?? 0,
         url: response.data?.html_url ?? ''
       };
+    },
+    async listInstallationRepositories(input) {
+      const installationId =
+        typeof input.installationId === 'bigint' ? Number(input.installationId) : input.installationId;
+
+      if (!Number.isFinite(installationId) || installationId <= 0) {
+        throw new Error('GitHub installation repositories failed: invalid installation id');
+      }
+
+      const token = await getInstallationTokenById(installationId);
+      const response = await requestJson(`${baseUrl}/installation/repositories`, { method: 'GET' }, token);
+
+      if (response.status >= 400) {
+        throw new Error(`GitHub list installation repositories failed: ${response.status}`);
+      }
+
+      const repositories = Array.isArray(response.data?.repositories) ? response.data.repositories : [];
+      return repositories
+        .map((repository: any) => ({
+          id: repository?.id,
+          owner: repository?.owner?.login,
+          name: repository?.name,
+          defaultBranch: repository?.default_branch
+        }))
+        .filter(
+          (repository: any): repository is GithubInstallationRepository =>
+            typeof repository.id === 'number' &&
+            typeof repository.owner === 'string' &&
+            repository.owner.length > 0 &&
+            typeof repository.name === 'string' &&
+            repository.name.length > 0 &&
+            typeof repository.defaultBranch === 'string' &&
+            repository.defaultBranch.length > 0
+        );
     }
   };
 }

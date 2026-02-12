@@ -8,6 +8,13 @@
 
 **Tech Stack:** Next.js 16, TypeScript, Prisma/Postgres, Vitest, Testcontainers, Clerk, GitHub App REST APIs.
 
+## Execution Status (2026-02-12)
+
+- Completed: Tasks 1-7 from this document.
+- Completed: GitHub App install callback link flow (`githubInstallationId` persisted in `project_github_settings`).
+- Completed: GitHub installation repositories API (`GET /api/internal/github/repositories?projectId=<id>`), including unit tests.
+- Next: wire repositories endpoint into project settings UI flow and enforce repository selection only from linked installation.
+
 ---
 
 ### Task 1: Add GitHub integration env and config primitives

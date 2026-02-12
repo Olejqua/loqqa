@@ -92,4 +92,58 @@ describe('createGithubClient', () => {
 
     expect(pr).toEqual({ number: 12, url: 'https://github.com/acme/web-app/pull/12' });
   });
+
+  it('lists repositories available for installation', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ token: 'inst-token', expires_at: '2099-01-01T00:00:00Z' }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          repositories: [
+            { id: 1, owner: { login: 'acme' }, name: 'frontend', default_branch: 'main' },
+            { id: 2, owner: { login: 'acme' }, name: 'backend', default_branch: 'master' }
+          ]
+        })
+      );
+
+    const client = createGithubClient({
+      fetchFn,
+      createAppJwtFn: () => 'app-jwt',
+      config: {
+        appId: 123,
+        webhookSecret: 'whsec',
+        privateKey: '-----BEGIN PRIVATE KEY-----\nmock\n-----END PRIVATE KEY-----'
+      }
+    });
+
+    const repositories = await client.listInstallationRepositories({
+      installationId: 88
+    });
+
+    expect(repositories).toEqual([
+      { id: 1, owner: 'acme', name: 'frontend', defaultBranch: 'main' },
+      { id: 2, owner: 'acme', name: 'backend', defaultBranch: 'master' }
+    ]);
+
+    expect(fetchFn).toHaveBeenNthCalledWith(
+      1,
+      'https://api.github.com/app/installations/88/access_tokens',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer app-jwt'
+        })
+      })
+    );
+    expect(fetchFn).toHaveBeenNthCalledWith(
+      2,
+      'https://api.github.com/installation/repositories',
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer inst-token'
+        })
+      })
+    );
+  });
 });
