@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
-import { createPrismaClient } from '../../../src/lib/db/prisma-client.mjs';
+import { createPrismaClient } from '../../../src/lib/db/prisma-client';
 
 const shouldRunContainerTests = process.env.RUN_CONTAINER_TESTS === '1';
 const execFileAsync = promisify(execFile);
