@@ -1,0 +1,253 @@
+:root {
+  --bg: #fbf8f2;
+  --surface: #fffdf8;
+  --text: #1f1b16;
+  --muted: #6f6254;
+  --border: #d7ccbf;
+  --accent: #205c4b;
+  --accent-2: #173f34;
+  --danger: #8b2d2d;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.08);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background:
+    radial-gradient(circle at 10% 20%, #efe4d5 0, transparent 40%),
+    radial-gradient(circle at 90% 0%, #ddebe4 0, transparent 36%),
+    var(--bg);
+  color: var(--text);
+}
+
+body {
+  min-height: 100vh;
+  font-family:
+    'Avenir Next',
+    'Segoe UI',
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -40px;
+  background: var(--accent-2);
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+.page-shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 56px 20px;
+}
+
+.ui-card {
+  border: 1px solid color-mix(in srgb, var(--border) 85%, #ffffff 15%);
+  background: color-mix(in srgb, var(--surface) 96%, #ffffff 4%);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(31, 27, 22, 0.08);
+}
+
+.ui-card__header,
+.ui-card__content,
+.ui-card__footer {
+  padding: 22px;
+}
+
+.ui-card__header {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, #ffffff 28%);
+}
+
+.ui-card__footer {
+  border-top: 1px solid color-mix(in srgb, var(--border) 72%, #ffffff 28%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ui-card__title {
+  margin: 0;
+  font-size: 1.4rem;
+  text-wrap: balance;
+}
+
+.ui-card__description {
+  margin: 8px 0 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.page-title {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.form-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.field,
+.field-row {
+  display: grid;
+  gap: 8px;
+}
+
+.field-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-label {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.ui-input,
+.ui-select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  padding: 0 12px;
+}
+
+.ui-input:focus,
+.ui-select:focus {
+  outline: none;
+}
+
+.ui-input:focus-visible,
+.ui-select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, #ffffff 50%);
+  outline-offset: 1px;
+}
+
+.ui-button {
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: 120ms ease;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.ui-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ui-button--md {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.ui-button--sm {
+  min-height: 34px;
+  padding: 0 10px;
+}
+
+.ui-button--default {
+  background: var(--accent);
+  color: #f6f5f2;
+}
+
+.ui-button--default:hover:not(:disabled) {
+  background: var(--accent-2);
+}
+
+.ui-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, #ffffff 50%);
+  outline-offset: 1px;
+}
+
+.ui-button--outline {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.ui-button--outline:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface) 70%, #efede8 30%);
+}
+
+.ui-button--ghost {
+  background: transparent;
+  color: var(--text);
+}
+
+.install-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, #ffffff 55%);
+  color: var(--accent-2);
+  text-decoration: none;
+}
+
+.status-line {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.status-line[data-tone='success'] {
+  color: var(--accent-2);
+}
+
+.status-line[data-tone='danger'] {
+  color: var(--danger);
+}
+
+@media (max-width: 820px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+
+  .ui-card__footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

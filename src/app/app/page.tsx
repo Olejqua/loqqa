@@ -1,8 +1,11 @@
+import { Suspense } from 'react';
+
+import { GithubSettingsPanel } from '@/components/github/github-settings-panel';
+
 export default function AppHomePage() {
   return (
-    <main>
-      <h1>AI Localiser Workspace</h1>
-      <p>Authenticated area for projects and translation workflows.</p>
-    </main>
+    <Suspense fallback={<main className="page-shell">Loading GitHub settings...</main>}>
+      <GithubSettingsPanel />
+    </Suspense>
   );
 }

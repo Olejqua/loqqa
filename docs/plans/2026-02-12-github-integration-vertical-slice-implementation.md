@@ -13,7 +13,10 @@
 - Completed: Tasks 1-7 from this document.
 - Completed: GitHub App install callback link flow (`githubInstallationId` persisted in `project_github_settings`).
 - Completed: GitHub installation repositories API (`GET /api/internal/github/repositories?projectId=<id>`), including unit tests.
-- Next: wire repositories endpoint into project settings UI flow (using `shadcn/ui`) and enforce repository selection only from linked installation.
+- Completed: project settings UI flow (`/app`) with install URL generation, repositories loading, current settings prefill, and save.
+- Completed: repository selection enforcement in settings upsert endpoint (must belong to linked installation).
+- Note: npm registry was unavailable in this environment (`ENOTFOUND registry.npmjs.org`), so UI uses local `shadcn-compatible` primitives. Migrate to official `shadcn` package stack when network is available.
+- Next: replace local UI primitives with generated official `shadcn/ui` components once dependency install is possible.
 
 ---
 

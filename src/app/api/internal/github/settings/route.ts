@@ -13,12 +13,26 @@ type UpsertSettingsInput = {
 
 type ParsedSettingsPayload = Omit<UpsertSettingsInput, 'githubInstallationId'>;
 
-type Deps = {
+type UpsertDeps = {
   upsertSettings: (input: UpsertSettingsInput) => Promise<{ projectId: string }>;
   getProjectInstallationId: (projectId: string) => Promise<bigint | null>;
   listInstallationRepositories: (
     installationId: bigint
   ) => Promise<Array<{ id: number; owner: string; name: string; defaultBranch: string }>>;
+};
+
+type GithubSettingRecord = {
+  projectId: string;
+  githubInstallationId: bigint | null;
+  repoId: bigint;
+  repoOwner: string;
+  repoName: string;
+  defaultBranch: string;
+  localePathPattern: string;
+};
+
+type GetDeps = {
+  getSettings: (projectId: string) => Promise<GithubSettingRecord | null>;
 };
 
 function isNonEmptyString(value: unknown): value is string {
@@ -88,13 +102,71 @@ async function listInstallationRepositories(installationId: bigint) {
   });
 }
 
-const defaultDeps: Deps = {
+async function getSettings(projectId: string): Promise<GithubSettingRecord | null> {
+  const setting = await prisma.projectGithubSetting.findUnique({
+    where: {
+      projectId
+    },
+    select: {
+      projectId: true,
+      githubInstallationId: true,
+      repoId: true,
+      repoOwner: true,
+      repoName: true,
+      defaultBranch: true,
+      localePathPattern: true
+    }
+  });
+
+  return setting;
+}
+
+const defaultUpsertDeps: UpsertDeps = {
   upsertSettings,
   getProjectInstallationId,
   listInstallationRepositories
 };
 
-export async function handleGithubSettingsUpsert(request: Request, deps: Deps = defaultDeps) {
+const defaultGetDeps: GetDeps = {
+  getSettings
+};
+
+export async function handleGithubSettingsGet(request: Request, deps: GetDeps = defaultGetDeps) {
+  const url = new URL(request.url);
+  const projectId = url.searchParams.get('projectId');
+
+  if (!isNonEmptyString(projectId)) {
+    return Response.json({ ok: false, error: 'invalid_project_id' }, { status: 400 });
+  }
+
+  try {
+    const setting = await deps.getSettings(projectId);
+    if (!setting) {
+      return Response.json({ ok: true, settings: null });
+    }
+
+    return Response.json({
+      ok: true,
+      settings: {
+        projectId: setting.projectId,
+        githubInstallationId: setting.githubInstallationId ? String(setting.githubInstallationId) : null,
+        repoId: String(setting.repoId),
+        repoOwner: setting.repoOwner,
+        repoName: setting.repoName,
+        defaultBranch: setting.defaultBranch,
+        localePathPattern: setting.localePathPattern
+      }
+    });
+  } catch (error) {
+    console.error('github settings fetch failed', error);
+    return Response.json({ ok: false }, { status: 400 });
+  }
+}
+
+export async function handleGithubSettingsUpsert(
+  request: Request,
+  deps: UpsertDeps = defaultUpsertDeps
+) {
   try {
     const payload = await request.json();
     const parsed = parsePayload(payload);
@@ -127,4 +199,8 @@ export async function handleGithubSettingsUpsert(request: Request, deps: Deps = 
 
 export async function POST(request: Request) {
   return handleGithubSettingsUpsert(request);
+}
+
+export async function GET(request: Request) {
+  return handleGithubSettingsGet(request);
 }
