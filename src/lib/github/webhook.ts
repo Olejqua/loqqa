@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { getGithubConfig } from './config';
+import { createGithubClient } from './client';
+import { importLocaleFilesFromPush } from './import-locale-files';
 import { prisma } from '@/lib/db/prisma-client';
 
 type DeliveryUpsertResult = {
@@ -57,8 +59,42 @@ async function upsertDelivery(context: HandleContext): Promise<DeliveryUpsertRes
   return { alreadyProcessed: false };
 }
 
-async function onPushEvent(): Promise<void> {
-  return;
+async function onPushEvent(eventPayload: any): Promise<void> {
+  const repositoryId = eventPayload?.repository?.id;
+  if (typeof repositoryId !== 'number') {
+    return;
+  }
+
+  const settings = await prisma.projectGithubSetting.findMany({
+    where: {
+      repoId: BigInt(repositoryId)
+    }
+  });
+
+  if (settings.length === 0) {
+    return;
+  }
+
+  const githubClient = createGithubClient();
+
+  for (const setting of settings) {
+    await importLocaleFilesFromPush(
+      {
+        githubClient,
+        prismaClient: prisma
+      },
+      {
+        projectId: setting.projectId,
+        localePathPattern: setting.localePathPattern,
+        repository: {
+          owner: setting.repoOwner,
+          name: setting.repoName
+        },
+        beforeSha: eventPayload.before,
+        afterSha: eventPayload.after
+      }
+    );
+  }
 }
 
 const defaultDeps: HandleGithubWebhookDeps = {
