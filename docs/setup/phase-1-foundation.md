@@ -1,0 +1,58 @@
+# Phase 1 Foundation Setup
+
+## Required Accounts
+
+1. Clerk project (authentication + organizations)
+2. Postgres database (Supabase or Neon)
+3. Optional: Redis provider for upcoming queue phase
+
+## Environment Setup
+
+1. Copy `.env.example` to `.env.local`.
+2. Replace mock values with real credentials.
+
+Required keys:
+- `DATABASE_URL`
+- `DIRECT_URL`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+- `CLERK_SECRET_KEY`
+- `NEXT_PUBLIC_CLERK_SIGN_IN_URL`
+- `NEXT_PUBLIC_CLERK_SIGN_UP_URL`
+- `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL`
+- `NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL`
+
+## Install and Run
+
+```bash
+pnpm install
+pnpm run prisma:validate
+pnpm run prisma:generate
+pnpm run test
+pnpm run dev
+```
+
+## Prisma Workflow
+
+1. Update `prisma/schema.prisma`
+2. Create migration
+
+```bash
+pnpm run prisma:migrate:dev --name init_foundation
+```
+
+3. Regenerate client if needed:
+
+```bash
+pnpm run prisma:generate
+```
+
+## Clerk Baseline Routing
+
+- Public route: `/`
+- Protected route namespace: `/app`
+- Middleware protects `/app(.*)` and `/api/internal(.*)`
+
+## Notes
+
+- `AutomationRule` schema is present as a v2 seam only.
+- Role mapping from Clerk org roles lives in `src/lib/auth/auth-adapter.mjs`.

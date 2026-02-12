@@ -7,9 +7,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test"
+    "test": "node --test",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:migrate:dev": "prisma migrate dev"
   },
   "dependencies": {
+    "@clerk/nextjs": "6.11.0",
+    "@prisma/client": "6.2.1",
     "next": "15.1.6",
     "react": "19.0.0",
     "react-dom": "19.0.0",
@@ -19,6 +24,7 @@
     "@types/node": "22.10.7",
     "@types/react": "19.0.2",
     "@types/react-dom": "19.0.2",
+    "prisma": "6.2.1",
     "typescript": "5.7.3"
   }
 }
