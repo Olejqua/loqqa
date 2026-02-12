@@ -1,9 +1,12 @@
+import { promisify } from 'node:util';
+import { execFile } from 'node:child_process';
 import { afterAll, describe, expect, it } from 'vitest';
-import { GenericContainer, Wait } from 'testcontainers';
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 import { createPrismaClient } from '../../../src/lib/db/prisma-client.mjs';
 
 const shouldRunContainerTests = process.env.RUN_CONTAINER_TESTS === '1';
+const execFileAsync = promisify(execFile);
 
 describe('postgres container integration', () => {
   let container;
@@ -19,30 +22,59 @@ describe('postgres container integration', () => {
   });
 
   (shouldRunContainerTests ? it : it.skip)(
-    'connects to temporary postgres and runs a heartbeat query',
+    'persists organization and project records with prisma',
     async () => {
-      container = await new GenericContainer('postgres:16-alpine')
-        .withEnvironment({
-          POSTGRES_DB: 'ai_localiser',
-          POSTGRES_USER: 'postgres',
-          POSTGRES_PASSWORD: 'postgres'
-        })
-        .withExposedPorts(5432)
-        .withWaitStrategy(Wait.forLogMessage('database system is ready to accept connections'))
+      container = await new PostgreSqlContainer('postgres:16-alpine')
+        .withDatabase('ai_localiser')
+        .withUsername('postgres')
+        .withPassword('postgres')
         .start();
 
-      const host = container.getHost();
-      const port = container.getMappedPort(5432);
-      const testDbUrl = `postgresql://postgres:postgres@${host}:${port}/ai_localiser?schema=public`;
+      const testDbUrl = container.getConnectionUri();
 
       process.env.DATABASE_URL = testDbUrl;
       process.env.DIRECT_URL = testDbUrl;
 
-      prisma = createPrismaClient();
-      const result = await prisma.$queryRaw`SELECT 1 as ok`;
+      await execFileAsync(
+        'pnpm',
+        ['exec', 'prisma', 'db', 'push', '--skip-generate'],
+        {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            DATABASE_URL: testDbUrl,
+            DIRECT_URL: testDbUrl
+          }
+        }
+      );
 
-      expect(Array.isArray(result)).toBe(true);
-      expect(result.length).toBe(1);
+      prisma = createPrismaClient();
+      const organization = await prisma.organization.create({
+        data: {
+          slug: 'acme',
+          name: 'Acme Inc'
+        }
+      });
+
+      const project = await prisma.project.create({
+        data: {
+          organizationId: organization.id,
+          name: 'Web App',
+          slug: 'web-app',
+          baseLocale: 'en',
+          billingMode: 'managed'
+        }
+      });
+
+      const projectFromDb = await prisma.project.findUnique({
+        where: {
+          id: project.id
+        }
+      });
+
+      expect(organization.slug).toBe('acme');
+      expect(projectFromDb?.organizationId).toBe(organization.id);
+      expect(projectFromDb?.baseLocale).toBe('en');
     }
   );
 });
