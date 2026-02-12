@@ -30,6 +30,8 @@ test('defines required models for v1 core', () => {
     'User',
     'Membership',
     'Project',
+    'ProjectGithubSetting',
+    'GithubDeliveryEvent',
     'TranslationKey',
     'Translation',
     'AiJob',
@@ -45,6 +47,10 @@ test('uses snake_case db mappings and relation indexes', () => {
 
   assert.match(schema, /@@map\("organizations"\)/);
   assert.match(schema, /@@map\("translation_keys"\)/);
+  assert.match(schema, /@@map\("project_github_settings"\)/);
+  assert.match(schema, /@@map\("github_delivery_events"\)/);
+  assert.match(schema, /deliveryId\s+String\s+@unique/);
+  assert.match(schema, /@@index\(\[projectId\]\)/);
   assert.match(schema, /@@index\(\[projectId, status\]\)/);
   assert.match(schema, /@@index\(\[organizationId, createdAt\]\)/);
 });
