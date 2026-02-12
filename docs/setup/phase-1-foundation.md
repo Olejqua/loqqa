@@ -27,9 +27,19 @@ Required keys:
 pnpm install
 pnpm run prisma:validate
 pnpm run prisma:generate
-pnpm run test
+pnpm run test:legacy
+pnpm run test:unit
+pnpm run test:integration
 pnpm run dev
 ```
+
+## Testing Commands
+
+- `pnpm run test:legacy`: existing Node test runner suite.
+- `pnpm run test:unit`: Vitest unit suite.
+- `pnpm run test:integration`: Vitest integration suite.
+- `RUN_CONTAINER_TESTS=1 pnpm run test:integration`: enables Testcontainers-backed Postgres integration tests.
+- `pnpm run test:e2e`: Playwright suite.
 
 ## Prisma Workflow
 

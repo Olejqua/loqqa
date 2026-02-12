@@ -7,7 +7,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test",
+    "test": "pnpm run test:legacy",
+    "test:legacy": "node --test",
+    "test:unit": "vitest run --config vitest.config.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "playwright test",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:migrate:dev": "prisma migrate dev"
@@ -21,10 +25,13 @@
     "zod": "3.24.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.50.0",
     "@types/node": "22.10.7",
     "@types/react": "19.0.2",
     "@types/react-dom": "19.0.2",
     "prisma": "6.2.1",
-    "typescript": "5.7.3"
+    "testcontainers": "10.16.0",
+    "typescript": "5.7.3",
+    "vitest": "3.0.5"
   }
 }
