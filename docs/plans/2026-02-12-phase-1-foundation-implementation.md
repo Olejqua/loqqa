@@ -8,7 +8,7 @@
 
 **Architecture:** Keep a single Next.js app with Prisma-backed domain data and Clerk as the identity/organization provider for v1. Add a thin internal auth adapter so business logic is decoupled from Clerk APIs. Use schema/index patterns aligned with Supabase Postgres guidance (FK indexes, composite indexes, constraints) and Prisma best practices (explicit relations, enums, timestamps).
 
-**Tech Stack:** Next.js 15, React 19, TypeScript, Prisma ORM, PostgreSQL (Supabase-compatible), Clerk, Node test runner.
+**Tech Stack:** Next.js 15, React 19, TypeScript, Prisma ORM, PostgreSQL (Supabase-compatible), Clerk, `shadcn/ui` for UI components, Node test runner.
 
 ---
 

@@ -6,14 +6,14 @@
 
 **Architecture:** Keep a single Next.js app with internal API routes for GitHub callbacks and sync actions. Route handlers delegate to focused service modules: webhook verification/routing, GitHub API client, locale parser/normalizer, and persistence layer. Use idempotent webhook processing and narrow MVP scope (JSON only, one path pattern) to reduce integration risk.
 
-**Tech Stack:** Next.js 16, TypeScript, Prisma/Postgres, Vitest, Testcontainers, Clerk, GitHub App REST APIs.
+**Tech Stack:** Next.js 16, TypeScript, Prisma/Postgres, Vitest, Testcontainers, Clerk, GitHub App REST APIs, `shadcn/ui` for UI layer.
 
 ## Execution Status (2026-02-12)
 
 - Completed: Tasks 1-7 from this document.
 - Completed: GitHub App install callback link flow (`githubInstallationId` persisted in `project_github_settings`).
 - Completed: GitHub installation repositories API (`GET /api/internal/github/repositories?projectId=<id>`), including unit tests.
-- Next: wire repositories endpoint into project settings UI flow and enforce repository selection only from linked installation.
+- Next: wire repositories endpoint into project settings UI flow (using `shadcn/ui`) and enforce repository selection only from linked installation.
 
 ---
 

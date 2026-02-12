@@ -58,6 +58,9 @@ Golden path for v1:
 - Reviewer: approve/reject translation drafts and prepare PR output.
 
 ### Core UI surfaces
+Design system note:
+- All MVP v1 UI surfaces are implemented with `shadcn/ui`.
+
 1. Project Setup Wizard
 - GitHub install/repo selection.
 - Locale path config.
@@ -83,6 +86,7 @@ Golden path for v1:
 
 ## 5.1 Stack (MVP v1)
 - Frontend/API: Next.js (App Router), TypeScript.
+- UI system: `shadcn/ui` (Radix primitives + Tailwind CSS).
 - Auth: Clerk (selected for v1 velocity).
 - Database: PostgreSQL + Prisma.
 - Queue/Jobs: Redis-based queue for translation/import jobs.
