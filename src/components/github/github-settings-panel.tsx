@@ -14,7 +14,8 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 type RepoOption = {
   id: number;
@@ -247,19 +248,21 @@ export function GithubSettingsPanel() {
   }
 
   return (
-    <main className="page-shell" id="main-content">
-      <Card>
-        <CardHeader>
-          <h1 className="page-title">GitHub Setup</h1>
-          <CardTitle>GitHub Integration Setup</CardTitle>
-          <CardDescription>
+    <main className="mx-auto w-full max-w-5xl px-4 py-12 sm:py-14" id="main-content">
+      <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur">
+        <CardHeader className="border-b border-border/70">
+          <h1 className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
+            GitHub Setup
+          </h1>
+          <CardTitle className="text-balance text-2xl">GitHub Integration Setup</CardTitle>
+          <CardDescription className="text-pretty">
             Connect GitHub App, select repository, and save locale import settings.
           </CardDescription>
         </CardHeader>
 
         <CardContent>
-          <div className="form-grid">
-            <div className="field">
+          <div className="grid gap-4">
+            <div className="grid gap-2">
               <Label htmlFor="project-id">Project ID</Label>
               <Input
                 id="project-id"
@@ -271,7 +274,7 @@ export function GithubSettingsPanel() {
               />
             </div>
 
-            <div className="actions-row">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" type="button" onClick={loadCurrentSettings} disabled={isBusy}>
                 {busyAction === 'loadSettings' ? 'Loading…' : 'Load Current Settings'}
               </Button>
@@ -284,19 +287,21 @@ export function GithubSettingsPanel() {
             </div>
 
             {installUrl ? (
-              <a href={installUrl} target="_blank" rel="noreferrer" className="install-link">
+              <a
+                href={installUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-9 items-center rounded-md border border-dashed border-primary/40 px-3 text-sm font-medium text-primary transition hover:bg-accent"
+              >
                 Open GitHub App Installation
               </a>
             ) : null}
 
-            <div className="field">
+            <div className="grid gap-2">
               <Label htmlFor="repo-select">Repository</Label>
               <Select
-                id="repo-select"
-                name="repoId"
                 value={selectedRepoId}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
+                onValueChange={(value) => {
                   setSelectedRepoId(value);
                   const repo = repoOptions.find((option) => String(option.id) === value);
                   if (repo) {
@@ -305,17 +310,26 @@ export function GithubSettingsPanel() {
                 }}
                 disabled={!installationLinked || repoOptions.length === 0}
               >
-                <option value="">Select repository</option>
+                <SelectTrigger id="repo-select" aria-label="Repository" className="w-full">
+                  <SelectValue placeholder="Select repository" />
+                </SelectTrigger>
+                <SelectContent>
+                  {repoOptions.length === 0 ? (
+                    <SelectItem value="__none" disabled>
+                      No repositories available
+                    </SelectItem>
+                  ) : null}
                 {repoOptions.map((repo) => (
-                  <option key={repo.id} value={String(repo.id)}>
+                    <SelectItem key={repo.id} value={String(repo.id)}>
                     {getRepoLabel(repo)}
-                  </option>
+                    </SelectItem>
                 ))}
+                </SelectContent>
               </Select>
             </div>
 
-            <div className="field-row">
-              <div className="field">
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-2">
                 <Label htmlFor="default-branch">Default branch</Label>
                 <Input
                   id="default-branch"
@@ -326,7 +340,7 @@ export function GithubSettingsPanel() {
                 />
               </div>
 
-              <div className="field">
+              <div className="grid gap-2">
                 <Label htmlFor="locale-pattern">Locale path pattern</Label>
                 <Input
                   id="locale-pattern"
@@ -340,8 +354,17 @@ export function GithubSettingsPanel() {
           </div>
         </CardContent>
 
-        <CardFooter>
-          <div className="status-line" data-tone={status.tone} aria-live="polite">
+        <CardFooter className="flex flex-col items-start gap-3 border-t border-border/70 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            className={cn(
+              'text-sm',
+              status.tone === 'danger' && 'text-destructive',
+              status.tone === 'success' && 'text-primary',
+              status.tone === 'neutral' && 'text-muted-foreground'
+            )}
+            data-tone={status.tone}
+            aria-live="polite"
+          >
             {status.message}
             {isDirty ? ' Unsaved changes.' : ''}
           </div>
