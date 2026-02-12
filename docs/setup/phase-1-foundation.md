@@ -4,7 +4,8 @@
 
 1. Clerk project (authentication + organizations)
 2. Postgres database (Supabase or Neon)
-3. Optional: Redis provider for upcoming queue phase
+3. GitHub App registration (webhooks + repository access)
+4. Optional: Redis provider for upcoming queue phase
 
 ## Environment Setup
 
@@ -21,6 +22,9 @@ Required keys:
 - `NEXT_PUBLIC_CLERK_SIGN_UP_URL`
 - `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL`
 - `NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL`
+- `GITHUB_APP_ID`
+- `GITHUB_WEBHOOK_SECRET`
+- `GITHUB_APP_PRIVATE_KEY`
 
 ## Install and Run
 
@@ -62,6 +66,16 @@ pnpm run prisma:generate
 - Public route: `/`
 - Protected route namespace: `/app`
 - Middleware protects `/app(.*)` and `/api/internal(.*)`
+
+## GitHub Integration Endpoints
+
+- Webhook ingest: `/api/internal/github/webhook`
+- Manual PR export trigger: `/api/internal/github/sync`
+
+Expected webhook headers from GitHub:
+- `x-hub-signature-256`
+- `x-github-delivery`
+- `x-github-event`
 
 ## Notes
 

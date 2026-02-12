@@ -27,6 +27,7 @@ docker compose down -v
 
 - Clerk keys in compose are mock placeholders. Replace with real values for auth flows.
 - Postgres credentials are local defaults for development only.
+- GitHub app values in compose are placeholders. Replace before testing webhook signature verification.
 
 ## Run Integration Tests With Containers
 
