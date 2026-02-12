@@ -6,6 +6,8 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { createPrismaClient } from '../../../src/lib/db/prisma-client';
 import { applyClerkWebhookEvent } from '../../../src/lib/clerk/webhook-events';
 import { importLocaleFilesFromPush } from '../../../src/lib/github/import-locale-files';
+import { handleAiJobCreate } from '../../../src/app/api/internal/ai/jobs/route';
+import { executeAiJob } from '../../../src/lib/ai/jobs/execute-job';
 
 const shouldRunContainerTests = process.env.RUN_CONTAINER_TESTS === '1';
 const execFileAsync = promisify(execFile);
@@ -239,6 +241,305 @@ describe('postgres container integration', () => {
       expect(keys[0]?.namespace).toBe('en/common');
       expect(keys[0]?.key).toBe('common.hello');
       expect(keys[0]?.sourceText).toBe('Hello');
+    }
+  );
+
+  (shouldRunContainerTests ? it : it.skip)(
+    'creates and executes ai job pipeline with usage and billing persistence',
+    async () => {
+      container = await new PostgreSqlContainer('postgres:16-alpine')
+        .withDatabase('ai_localiser')
+        .withUsername('postgres')
+        .withPassword('postgres')
+        .start();
+
+      const testDbUrl = container.getConnectionUri();
+
+      process.env.DATABASE_URL = testDbUrl;
+      process.env.DIRECT_URL = testDbUrl;
+
+      await execFileAsync(
+        'pnpm',
+        ['exec', 'prisma', 'db', 'push', '--skip-generate'],
+        {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            DATABASE_URL: testDbUrl,
+            DIRECT_URL: testDbUrl
+          }
+        }
+      );
+
+      prisma = createPrismaClient();
+
+      const organization = await prisma.organization.create({
+        data: {
+          slug: 'acme-ai',
+          name: 'Acme AI'
+        }
+      });
+
+      const project = await prisma.project.create({
+        data: {
+          organizationId: organization.id,
+          name: 'Web App',
+          slug: 'web-app',
+          baseLocale: 'en',
+          billingMode: 'managed'
+        }
+      });
+
+      await prisma.translationKey.createMany({
+        data: [
+          {
+            projectId: project.id,
+            namespace: 'common',
+            key: 'welcome',
+            sourceText: 'Hello',
+            sourceLocale: 'en',
+            checksum: 'a'
+          },
+          {
+            projectId: project.id,
+            namespace: 'common',
+            key: 'bye',
+            sourceText: 'Bye',
+            sourceLocale: 'en',
+            checksum: 'b'
+          }
+        ]
+      });
+
+      const createJobResponse = await handleAiJobCreate(
+        new Request('http://localhost/api/internal/ai/jobs', {
+          method: 'POST',
+          body: JSON.stringify({
+            projectId: project.id,
+            provider: 'openai',
+            model: 'gpt-4.1-mini',
+            sourceLocale: 'en',
+            targetLocales: ['fr']
+          })
+        }),
+        {
+          getProjectForJob: async (projectId) => {
+            const projectForJob = await prisma.project.findUnique({
+              where: { id: projectId },
+              select: {
+                id: true,
+                billingMode: true,
+                organizationId: true
+              }
+            });
+
+            if (!projectForJob) {
+              return null;
+            }
+
+            return {
+              id: projectForJob.id,
+              billingMode: projectForJob.billingMode,
+              organizationId: projectForJob.organizationId
+            };
+          },
+          createAiJob: async (payload) => {
+            const job = await prisma.aiJob.create({
+              data: {
+                projectId: payload.projectId,
+                provider: payload.provider,
+                model: payload.model,
+                sourceLocale: payload.sourceLocale,
+                targetLocales: payload.targetLocales,
+                initiatedByUserId: payload.initiatedByUserId,
+                status: 'queued'
+              },
+              select: {
+                id: true,
+                status: true
+              }
+            });
+
+            return {
+              id: job.id,
+              status: job.status
+            };
+          }
+        }
+      );
+
+      expect(createJobResponse.status).toBe(200);
+      const createJobPayload = await createJobResponse.json();
+      expect(createJobPayload.ok).toBe(true);
+
+      const execution = await executeAiJob(createJobPayload.jobId as string, {
+        getQueuedJob: async (jobId) => {
+          const job = await prisma.aiJob.findUnique({
+            where: { id: jobId },
+            select: {
+              id: true,
+              projectId: true,
+              provider: true,
+              model: true,
+              sourceLocale: true,
+              targetLocales: true,
+              status: true,
+              project: {
+                select: {
+                  organizationId: true,
+                  billingMode: true
+                }
+              }
+            }
+          });
+
+          if (!job || !job.project) {
+            return null;
+          }
+
+          return {
+            id: job.id,
+            projectId: job.projectId,
+            organizationId: job.project.organizationId,
+            billingMode: job.project.billingMode,
+            status: job.status as 'queued' | 'running' | 'failed' | 'completed',
+            provider: job.provider as 'openai' | 'anthropic' | 'google',
+            model: job.model,
+            sourceLocale: job.sourceLocale,
+            targetLocales: job.targetLocales
+          };
+        },
+        markRunning: async (jobId) => {
+          await prisma.aiJob.update({
+            where: { id: jobId },
+            data: { status: 'running', errorMessage: null }
+          });
+        },
+        getSourceKeys: async (projectId) => {
+          return prisma.translationKey.findMany({
+            where: { projectId },
+            select: {
+              id: true,
+              namespace: true,
+              key: true,
+              sourceText: true
+            },
+            orderBy: [{ namespace: 'asc' }, { key: 'asc' }]
+          });
+        },
+        translateBatch: async () => ({
+          rawText: JSON.stringify({
+            'common.welcome': 'Bonjour',
+            'common.bye': 'Au revoir'
+          }),
+          inputTokens: 10,
+          outputTokens: 5
+        }),
+        persistDraftTranslations: async (input) => {
+          const translated = JSON.parse(input.rawText) as Record<string, string>;
+
+          for (const sourceKey of input.sourceKeys) {
+            const value = translated[`${sourceKey.namespace}.${sourceKey.key}`];
+            if (!value) continue;
+
+            await prisma.translation.upsert({
+              where: {
+                translationKeyId_language: {
+                  translationKeyId: sourceKey.id,
+                  language: input.targetLocale
+                }
+              },
+              create: {
+                translationKeyId: sourceKey.id,
+                language: input.targetLocale,
+                value,
+                status: 'ai_draft'
+              },
+              update: {
+                value,
+                status: 'ai_draft'
+              }
+            });
+          }
+        },
+        markCompleted: async (input) => {
+          await prisma.aiJob.update({
+            where: { id: input.jobId },
+            data: {
+              status: 'completed',
+              totalInputTokens: input.totalInputTokens,
+              totalOutputTokens: input.totalOutputTokens,
+              estimatedCostUsd: input.estimatedCostUsd
+            }
+          });
+        },
+        createBillingEntry: async (input) => {
+          await prisma.billingLedger.create({
+            data: {
+              organizationId: input.organizationId,
+              projectId: input.projectId,
+              mode: input.mode,
+              provider: input.provider,
+              model: input.model,
+              units: input.units,
+              amountUsd: input.amountUsd,
+              metadata: input.metadata
+            }
+          });
+        },
+        markFailed: async (jobId, errorMessage) => {
+          await prisma.aiJob.update({
+            where: { id: jobId },
+            data: {
+              status: 'failed',
+              errorMessage
+            }
+          });
+        }
+      });
+
+      expect(execution).toEqual({
+        jobId: createJobPayload.jobId,
+        status: 'completed',
+        totalInputTokens: 10,
+        totalOutputTokens: 5
+      });
+
+      const jobFromDb = await prisma.aiJob.findUnique({
+        where: { id: createJobPayload.jobId }
+      });
+      const translations = await prisma.translation.findMany({
+        where: {
+          translationKey: {
+            projectId: project.id
+          },
+          language: 'fr'
+        },
+        include: {
+          translationKey: true
+        }
+      });
+      const billing = await prisma.billingLedger.findMany({
+        where: {
+          organizationId: organization.id,
+          projectId: project.id
+        }
+      });
+
+      expect(jobFromDb?.status).toBe('completed');
+      expect(jobFromDb?.totalInputTokens).toBe(10);
+      expect(jobFromDb?.totalOutputTokens).toBe(5);
+      expect(translations).toHaveLength(2);
+      expect(translations.every((entry) => entry.status === 'ai_draft')).toBe(true);
+      expect(
+        translations.find((entry) => entry.translationKey.key === 'welcome')?.value
+      ).toBe('Bonjour');
+      expect(
+        translations.find((entry) => entry.translationKey.key === 'bye')?.value
+      ).toBe('Au revoir');
+      expect(billing).toHaveLength(1);
+      expect(billing[0]?.units).toBe(15);
+      expect(billing[0]?.provider).toBe('openai');
     }
   );
 });
