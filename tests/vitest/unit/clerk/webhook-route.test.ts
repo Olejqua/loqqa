@@ -10,7 +10,7 @@ describe('handleClerkWebhook', () => {
     const response = await handleClerkWebhook(new Request('http://localhost/api/internal/clerk/webhook', { method: 'POST' }), {
       verifyWebhookFn,
       applyEvent,
-      prismaClient: { marker: 'db' }
+      prismaClient: { marker: 'db' } as any
     });
 
     expect(response.status).toBe(200);
@@ -28,7 +28,7 @@ describe('handleClerkWebhook', () => {
     const response = await handleClerkWebhook(new Request('http://localhost/api/internal/clerk/webhook', { method: 'POST' }), {
       verifyWebhookFn,
       applyEvent: vi.fn(),
-      prismaClient: {}
+      prismaClient: {} as any
     });
 
     expect(response.status).toBe(400);

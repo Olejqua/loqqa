@@ -20,7 +20,7 @@ describe('handleAiJobRun', () => {
   it('returns 200 with execution summary on success', async () => {
     const executeAiJob = vi.fn(async () => ({
       jobId: 'job-1',
-      status: 'completed',
+      status: 'completed' as const,
       totalInputTokens: 30,
       totalOutputTokens: 15
     }));

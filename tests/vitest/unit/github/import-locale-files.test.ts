@@ -28,7 +28,7 @@ describe('importLocaleFilesFromPush', () => {
 
     const result = await importLocaleFilesFromPush(
       {
-        githubClient,
+        githubClient: githubClient as any,
         prismaClient: prisma as any
       },
       {

@@ -22,7 +22,7 @@ describe('applyClerkWebhookEvent', () => {
   it('upserts user on user.created', async () => {
     const prisma = createPrismaMock();
 
-    const result = await applyClerkWebhookEvent(prisma, {
+    const result = await applyClerkWebhookEvent(prisma as any, {
       type: 'user.created',
       data: {
         id: 'user_clerk_1',
@@ -49,7 +49,7 @@ describe('applyClerkWebhookEvent', () => {
   it('upserts organization and membership on organizationMembership.created', async () => {
     const prisma = createPrismaMock();
 
-    const result = await applyClerkWebhookEvent(prisma, {
+    const result = await applyClerkWebhookEvent(prisma as any, {
       type: 'organizationMembership.created',
       data: {
         role: 'org:reviewer',
@@ -90,7 +90,7 @@ describe('applyClerkWebhookEvent', () => {
   it('returns handled false for unknown event types', async () => {
     const prisma = createPrismaMock();
 
-    const result = await applyClerkWebhookEvent(prisma, {
+    const result = await applyClerkWebhookEvent(prisma as any, {
       type: 'session.created',
       data: {}
     });

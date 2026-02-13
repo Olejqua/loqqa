@@ -42,7 +42,7 @@ describe('handleAiJobCreate', () => {
   it('creates queued ai job for existing project', async () => {
     const getProjectForJob = vi.fn(async () => ({
       id: 'project-1',
-      billingMode: 'managed',
+      billingMode: 'managed' as const,
       organizationId: 'org-1'
     }));
     const createAiJob = vi.fn(async () => ({

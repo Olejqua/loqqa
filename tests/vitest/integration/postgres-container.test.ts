@@ -1,20 +1,21 @@
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
 import { afterAll, describe, expect, it } from 'vitest';
-import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 
 import { createPrismaClient } from '../../../src/lib/db/prisma-client';
 import { applyClerkWebhookEvent } from '../../../src/lib/clerk/webhook-events';
 import { importLocaleFilesFromPush } from '../../../src/lib/github/import-locale-files';
 import { handleAiJobCreate } from '../../../src/app/api/internal/ai/jobs/route';
 import { executeAiJob } from '../../../src/lib/ai/jobs/execute-job';
+import type { GithubClient } from '../../../src/lib/github/client';
 
 const shouldRunContainerTests = process.env.RUN_CONTAINER_TESTS === '1';
 const execFileAsync = promisify(execFile);
 
 describe('postgres container integration', () => {
-  let container;
-  let prisma;
+  let container: StartedPostgreSqlContainer | undefined;
+  let prisma: ReturnType<typeof createPrismaClient> | undefined;
 
   afterAll(async () => {
     if (container) {
@@ -53,6 +54,7 @@ describe('postgres container integration', () => {
       );
 
       prisma = createPrismaClient();
+      const prismaClient = prisma;
       const organization = await prisma.organization.create({
         data: {
           slug: 'acme',
@@ -189,15 +191,16 @@ describe('postgres container integration', () => {
       );
 
       prisma = createPrismaClient();
+      const prismaClient = prisma;
 
-      const organization = await prisma.organization.create({
+      const organization = await prismaClient.organization.create({
         data: {
           slug: 'acme-l10n',
           name: 'Acme L10n'
         }
       });
 
-      const project = await prisma.project.create({
+      const project = await prismaClient.project.create({
         data: {
           organizationId: organization.id,
           name: 'Web App',
@@ -207,14 +210,14 @@ describe('postgres container integration', () => {
         }
       });
 
-      const githubClient = {
+      const githubClient: Pick<GithubClient, 'listChangedFiles' | 'getFileContent'> = {
         listChangedFiles: async () => ['messages/en/common.json', 'README.md'],
         getFileContent: async () => JSON.stringify({ common: { hello: 'Hello' } })
       };
 
       const result = await importLocaleFilesFromPush(
         {
-          githubClient,
+          githubClient: githubClient as GithubClient,
           prismaClient: prisma
         },
         {
@@ -272,15 +275,16 @@ describe('postgres container integration', () => {
       );
 
       prisma = createPrismaClient();
+      const prismaClient = prisma;
 
-      const organization = await prisma.organization.create({
+      const organization = await prismaClient.organization.create({
         data: {
           slug: 'acme-ai',
           name: 'Acme AI'
         }
       });
 
-      const project = await prisma.project.create({
+      const project = await prismaClient.project.create({
         data: {
           organizationId: organization.id,
           name: 'Web App',
@@ -290,7 +294,7 @@ describe('postgres container integration', () => {
         }
       });
 
-      await prisma.translationKey.createMany({
+      await prismaClient.translationKey.createMany({
         data: [
           {
             projectId: project.id,
@@ -324,7 +328,7 @@ describe('postgres container integration', () => {
         }),
         {
           getProjectForJob: async (projectId) => {
-            const projectForJob = await prisma.project.findUnique({
+            const projectForJob = await prismaClient.project.findUnique({
               where: { id: projectId },
               select: {
                 id: true,
@@ -344,7 +348,7 @@ describe('postgres container integration', () => {
             };
           },
           createAiJob: async (payload) => {
-            const job = await prisma.aiJob.create({
+            const job = await prismaClient.aiJob.create({
               data: {
                 projectId: payload.projectId,
                 provider: payload.provider,
@@ -374,7 +378,7 @@ describe('postgres container integration', () => {
 
       const execution = await executeAiJob(createJobPayload.jobId as string, {
         getQueuedJob: async (jobId) => {
-          const job = await prisma.aiJob.findUnique({
+          const job = await prismaClient.aiJob.findUnique({
             where: { id: jobId },
             select: {
               id: true,
@@ -410,13 +414,13 @@ describe('postgres container integration', () => {
           };
         },
         markRunning: async (jobId) => {
-          await prisma.aiJob.update({
+          await prismaClient.aiJob.update({
             where: { id: jobId },
             data: { status: 'running', errorMessage: null }
           });
         },
         getSourceKeys: async (projectId) => {
-          return prisma.translationKey.findMany({
+          return prismaClient.translationKey.findMany({
             where: { projectId },
             select: {
               id: true,
@@ -442,7 +446,7 @@ describe('postgres container integration', () => {
             const value = translated[`${sourceKey.namespace}.${sourceKey.key}`];
             if (!value) continue;
 
-            await prisma.translation.upsert({
+            await prismaClient.translation.upsert({
               where: {
                 translationKeyId_language: {
                   translationKeyId: sourceKey.id,
@@ -463,7 +467,7 @@ describe('postgres container integration', () => {
           }
         },
         markCompleted: async (input) => {
-          await prisma.aiJob.update({
+          await prismaClient.aiJob.update({
             where: { id: input.jobId },
             data: {
               status: 'completed',
@@ -474,7 +478,7 @@ describe('postgres container integration', () => {
           });
         },
         createBillingEntry: async (input) => {
-          await prisma.billingLedger.create({
+          await prismaClient.billingLedger.create({
             data: {
               organizationId: input.organizationId,
               projectId: input.projectId,
@@ -488,7 +492,7 @@ describe('postgres container integration', () => {
           });
         },
         markFailed: async (jobId, errorMessage) => {
-          await prisma.aiJob.update({
+          await prismaClient.aiJob.update({
             where: { id: jobId },
             data: {
               status: 'failed',
@@ -505,10 +509,10 @@ describe('postgres container integration', () => {
         totalOutputTokens: 5
       });
 
-      const jobFromDb = await prisma.aiJob.findUnique({
+      const jobFromDb = await prismaClient.aiJob.findUnique({
         where: { id: createJobPayload.jobId }
       });
-      const translations = await prisma.translation.findMany({
+      const translations = await prismaClient.translation.findMany({
         where: {
           translationKey: {
             projectId: project.id
@@ -519,7 +523,7 @@ describe('postgres container integration', () => {
           translationKey: true
         }
       });
-      const billing = await prisma.billingLedger.findMany({
+      const billing = await prismaClient.billingLedger.findMany({
         where: {
           organizationId: organization.id,
           projectId: project.id

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapClerkRoleToProjectRole } from '../../../src/lib/auth/auth-adapter.mjs';
+import { mapClerkRoleToProjectRole } from '../../../src/lib/auth/auth-adapter';
 
 describe('auth adapter role mapping', () => {
   it('maps org:admin to owner', () => {
