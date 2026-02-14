@@ -84,7 +84,7 @@ describe('createGithubClient', () => {
 
     const pr = await client.createPullRequest({
       repository: { owner: 'acme', name: 'web-app' },
-      headBranch: 'ai-localiser/project-1/20260212213000',
+      headBranch: 'loqqaai/project-1/20260212213000',
       baseBranch: 'main',
       title: 'chore(l10n): update translations',
       body: 'Automated localization export.'

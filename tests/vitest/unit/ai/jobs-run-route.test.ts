@@ -76,4 +76,99 @@ describe('handleAiJobRun', () => {
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toEqual({ ok: false, error: 'ai_job_not_queued' });
   });
+
+  it('returns explicit missing key error when provider credentials are not configured', async () => {
+    const request = new Request('http://localhost/api/internal/ai/jobs/run', {
+      method: 'POST',
+      body: JSON.stringify({ jobId: 'job-1' })
+    });
+
+    const response = await handleAiJobRun(request, {
+      executeAiJob: vi.fn(async () => {
+        throw new Error('managed_api_key_missing:google');
+      })
+    });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: 'managed_api_key_missing:google'
+    });
+  });
+
+  it('returns explicit invalid byok key error when decryption fails', async () => {
+    const request = new Request('http://localhost/api/internal/ai/jobs/run', {
+      method: 'POST',
+      body: JSON.stringify({ jobId: 'job-1' })
+    });
+
+    const response = await handleAiJobRun(request, {
+      executeAiJob: vi.fn(async () => {
+        throw new Error('byok_api_key_invalid:anthropic');
+      })
+    });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: 'byok_api_key_invalid:anthropic'
+    });
+  });
+
+  it('returns 429 when provider is rate limited', async () => {
+    const request = new Request('http://localhost/api/internal/ai/jobs/run', {
+      method: 'POST',
+      body: JSON.stringify({ jobId: 'job-1' })
+    });
+
+    const response = await handleAiJobRun(request, {
+      executeAiJob: vi.fn(async () => {
+        throw new Error('ai_provider_rate_limited');
+      })
+    });
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: 'ai_provider_rate_limited'
+    });
+  });
+
+  it('returns 504 when provider times out', async () => {
+    const request = new Request('http://localhost/api/internal/ai/jobs/run', {
+      method: 'POST',
+      body: JSON.stringify({ jobId: 'job-1' })
+    });
+
+    const response = await handleAiJobRun(request, {
+      executeAiJob: vi.fn(async () => {
+        throw new Error('ai_provider_timeout');
+      })
+    });
+
+    expect(response.status).toBe(504);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: 'ai_provider_timeout'
+    });
+  });
+
+  it('returns 502 when provider request fails', async () => {
+    const request = new Request('http://localhost/api/internal/ai/jobs/run', {
+      method: 'POST',
+      body: JSON.stringify({ jobId: 'job-1' })
+    });
+
+    const response = await handleAiJobRun(request, {
+      executeAiJob: vi.fn(async () => {
+        throw new Error('ai_provider_request_failed');
+      })
+    });
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: 'ai_provider_request_failed'
+    });
+  });
 });

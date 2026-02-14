@@ -41,6 +41,14 @@ type StatusState = {
   message: string;
 };
 
+type AiProviderOption = 'google' | 'openai' | 'anthropic';
+
+const AI_MODELS_BY_PROVIDER: Record<AiProviderOption, string[]> = {
+  google: ['gemini-2.0-flash-lite', 'gemini-2.0-flash'],
+  openai: ['gpt-4.1-mini', 'gpt-4.1'],
+  anthropic: ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest']
+};
+
 async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const response = await fetch(input, init);
   const payload = await response.json();
@@ -68,8 +76,12 @@ export function GithubSettingsPanel() {
   const [installUrl, setInstallUrl] = useState<string | null>(null);
   const [installationLinked, setInstallationLinked] = useState(false);
   const [status, setStatus] = useState<StatusState>({ tone: 'neutral', message: 'Ready' });
+  const [aiProvider, setAiProvider] = useState<AiProviderOption>('google');
+  const [aiModel, setAiModel] = useState<string>(AI_MODELS_BY_PROVIDER.google[0]);
+  const [sourceLocale, setSourceLocale] = useState('en');
+  const [targetLocale, setTargetLocale] = useState('fr');
   const [busyAction, setBusyAction] = useState<
-    'loadSettings' | 'installUrl' | 'loadRepositories' | 'save' | null
+    'loadSettings' | 'installUrl' | 'loadRepositories' | 'save' | 'runAi' | null
   >(null);
   const isBusy = busyAction !== null;
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
@@ -247,8 +259,61 @@ export function GithubSettingsPanel() {
     }
   }
 
+  async function runAiTranslation() {
+    if (projectId.trim().length === 0) {
+      setStatus({ tone: 'danger', message: 'Project ID is required before running AI translation.' });
+      return;
+    }
+
+    setBusyAction('runAi');
+    try {
+      const createResult = await fetchJson<{ ok: true; jobId: string; status: string }>('/api/internal/ai/jobs', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          projectId: projectId.trim(),
+          provider: aiProvider,
+          model: aiModel,
+          sourceLocale: sourceLocale.trim(),
+          targetLocales: [targetLocale.trim()]
+        })
+      });
+
+      const runResult = await fetchJson<{
+        ok: true;
+        jobId: string;
+        status: string;
+        totalInputTokens: number;
+        totalOutputTokens: number;
+      }>('/api/internal/ai/jobs/run', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          jobId: createResult.jobId
+        })
+      });
+
+      const totalTokens = runResult.totalInputTokens + runResult.totalOutputTokens;
+      setStatus({
+        tone: 'success',
+        message: `AI translation completed. Job ${runResult.jobId} (${totalTokens} tokens).`
+      });
+    } catch (error) {
+      setStatus({
+        tone: 'danger',
+        message: `AI translation failed: ${(error as Error).message}.`
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-12 sm:py-14" id="main-content">
+    <section>
       <Card className="border-border/70 bg-card/95 shadow-lg backdrop-blur">
         <CardHeader className="border-b border-border/70">
           <h1 className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
@@ -351,6 +416,73 @@ export function GithubSettingsPanel() {
                 />
               </div>
             </div>
+
+            <div className="grid gap-3 rounded-md border border-border/70 p-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+                  AI Run Configuration
+                </h2>
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="ai-provider-select">AI provider</Label>
+                <Select
+                  value={aiProvider}
+                  onValueChange={(value) => {
+                    const provider = value as AiProviderOption;
+                    setAiProvider(provider);
+                    setAiModel(AI_MODELS_BY_PROVIDER[provider][0]);
+                  }}
+                >
+                  <SelectTrigger id="ai-provider-select" aria-label="AI Provider" className="w-full">
+                    <SelectValue placeholder="Select provider" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="google">google</SelectItem>
+                    <SelectItem value="openai">openai</SelectItem>
+                    <SelectItem value="anthropic">anthropic</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="ai-model-select">AI model</Label>
+                <Select value={aiModel} onValueChange={setAiModel}>
+                  <SelectTrigger id="ai-model-select" aria-label="AI Model" className="w-full">
+                    <SelectValue placeholder="Select model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AI_MODELS_BY_PROVIDER[aiProvider].map((model) => (
+                      <SelectItem key={model} value={model}>
+                        {model}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="source-locale">Source locale</Label>
+                <Input
+                  id="source-locale"
+                  name="sourceLocale"
+                  autoComplete="off"
+                  value={sourceLocale}
+                  onChange={(event) => setSourceLocale(event.currentTarget.value)}
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="target-locale">Target locale</Label>
+                <Input
+                  id="target-locale"
+                  name="targetLocale"
+                  autoComplete="off"
+                  value={targetLocale}
+                  onChange={(event) => setTargetLocale(event.currentTarget.value)}
+                />
+              </div>
+            </div>
           </div>
         </CardContent>
 
@@ -368,11 +500,16 @@ export function GithubSettingsPanel() {
             {status.message}
             {isDirty ? ' Unsaved changes.' : ''}
           </div>
-          <Button type="button" onClick={saveSettings} disabled={isBusy || !installationLinked}>
-            {busyAction === 'save' ? 'Saving…' : 'Save GitHub Settings'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={runAiTranslation} disabled={isBusy || !projectId.trim()}>
+              {busyAction === 'runAi' ? 'Running…' : 'Run AI Translation'}
+            </Button>
+            <Button type="button" onClick={saveSettings} disabled={isBusy || !installationLinked}>
+              {busyAction === 'save' ? 'Saving…' : 'Save GitHub Settings'}
+            </Button>
+          </div>
         </CardFooter>
       </Card>
-    </main>
+    </section>
   );
 }

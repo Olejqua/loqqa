@@ -5,7 +5,7 @@ import { ClerkProvider } from '@clerk/nextjs';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'AI Localiser',
+  title: 'LoqqaAI',
   description: 'AI-first localization workflow for React teams'
 };
 

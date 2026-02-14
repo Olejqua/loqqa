@@ -1,5 +1,5 @@
 function getInstallUrl(projectId: string) {
-  const appSlug = process.env.GITHUB_APP_SLUG || 'ai-localiser';
+  const appSlug = process.env.GITHUB_APP_SLUG || 'loqqaai';
   const state = encodeURIComponent(projectId);
   return `https://github.com/apps/${appSlug}/installations/new?state=${state}`;
 }

@@ -17,7 +17,7 @@ test('github settings flow saves selected repository configuration', async ({ pa
       contentType: 'application/json',
       body: JSON.stringify({
         ok: true,
-        installUrl: 'https://github.com/apps/ai-localiser-app/installations/new?state=project-1'
+        installUrl: 'https://github.com/apps/loqqaai/installations/new?state=project-1'
       })
     });
   });

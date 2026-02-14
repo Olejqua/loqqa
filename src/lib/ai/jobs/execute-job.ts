@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db/prisma-client';
 import { createAiProviderAdapter } from '@/lib/ai/providers';
+import { createApiKeyResolver } from '@/lib/ai/providers/api-key-resolver';
 import type { Prisma } from '@prisma/client';
 
 import type { AiProviderAdapter, AiProviderName, AiTranslationMode } from '../providers/types';
@@ -15,6 +16,7 @@ type QueuedAiJob = {
   id: string;
   projectId: string;
   organizationId: string;
+  initiatedByUserId: string | null;
   billingMode: AiTranslationMode;
   status: 'queued' | 'running' | 'failed' | 'completed';
   provider: AiProviderName;
@@ -27,6 +29,11 @@ type ExecuteAiJobDeps = {
   getQueuedJob: (jobId: string) => Promise<QueuedAiJob | null>;
   markRunning: (jobId: string) => Promise<void>;
   getSourceKeys: (projectId: string) => Promise<SourceKey[]>;
+  resolveApiKey: (input: {
+    mode: AiTranslationMode;
+    provider: AiProviderName;
+    organizationId: string;
+  }) => Promise<string>;
   translateBatch: AiProviderAdapter['translateBatch'];
   persistDraftTranslations: (input: {
     projectId: string;
@@ -49,6 +56,15 @@ type ExecuteAiJobDeps = {
     units: number;
     amountUsd: number;
     metadata?: Prisma.InputJsonValue;
+  }) => Promise<void>;
+  createAuditEvent: (input: {
+    organizationId: string;
+    projectId: string;
+    actorUserId?: string | null;
+    action: string;
+    targetType: string;
+    targetId?: string;
+    payload?: Prisma.InputJsonValue;
   }) => Promise<void>;
   markFailed: (jobId: string, errorMessage: string) => Promise<void>;
 };
@@ -93,6 +109,7 @@ async function getQueuedJob(jobId: string): Promise<QueuedAiJob | null> {
       model: true,
       sourceLocale: true,
       targetLocales: true,
+      initiatedByUserId: true,
       status: true,
       project: {
         select: {
@@ -111,6 +128,7 @@ async function getQueuedJob(jobId: string): Promise<QueuedAiJob | null> {
     id: job.id,
     projectId: job.projectId,
     organizationId: job.project.organizationId,
+    initiatedByUserId: job.initiatedByUserId,
     billingMode: job.project.billingMode,
     status: job.status,
     provider: job.provider as AiProviderName,
@@ -241,16 +259,41 @@ async function markFailed(jobId: string, errorMessage: string): Promise<void> {
   });
 }
 
+async function createAuditEvent(input: {
+  organizationId: string;
+  projectId: string;
+  actorUserId?: string | null;
+  action: string;
+  targetType: string;
+  targetId?: string;
+  payload?: Prisma.InputJsonValue;
+}): Promise<void> {
+  await prisma.auditEvent.create({
+    data: {
+      organizationId: input.organizationId,
+      projectId: input.projectId,
+      actorUserId: input.actorUserId ?? null,
+      action: input.action,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      payload: input.payload
+    }
+  });
+}
+
 const providerAdapter = createAiProviderAdapter();
+const apiKeyResolver = createApiKeyResolver();
 
 const defaultDeps: ExecuteAiJobDeps = {
   getQueuedJob,
   markRunning,
   getSourceKeys,
+  resolveApiKey: (input) => apiKeyResolver.resolve(input),
   translateBatch: providerAdapter.translateBatch,
   persistDraftTranslations,
   markCompleted,
   createBillingEntry,
+  createAuditEvent,
   markFailed
 };
 
@@ -265,6 +308,21 @@ export async function executeAiJob(jobId: string, deps: ExecuteAiJobDeps = defau
   }
 
   await deps.markRunning(jobId);
+  await deps.createAuditEvent({
+    organizationId: job.organizationId,
+    projectId: job.projectId,
+    actorUserId: job.initiatedByUserId,
+    action: 'ai_job.started',
+    targetType: 'ai_job',
+    targetId: jobId,
+    payload: {
+      provider: job.provider,
+      model: job.model,
+      sourceLocale: job.sourceLocale,
+      targetLocales: job.targetLocales,
+      mode: job.billingMode
+    }
+  });
 
   try {
     const sourceKeys = await deps.getSourceKeys(job.projectId);
@@ -275,6 +333,19 @@ export async function executeAiJob(jobId: string, deps: ExecuteAiJobDeps = defau
         totalInputTokens: 0,
         totalOutputTokens: 0,
         estimatedCostUsd: 0
+      });
+      await deps.createAuditEvent({
+        organizationId: job.organizationId,
+        projectId: job.projectId,
+        actorUserId: job.initiatedByUserId,
+        action: 'ai_job.completed',
+        targetType: 'ai_job',
+        targetId: jobId,
+        payload: {
+          totalInputTokens: 0,
+          totalOutputTokens: 0,
+          estimatedCostUsd: 0
+        }
       });
 
       return {
@@ -287,6 +358,11 @@ export async function executeAiJob(jobId: string, deps: ExecuteAiJobDeps = defau
 
     let totalInputTokens = 0;
     let totalOutputTokens = 0;
+    const apiKey = await deps.resolveApiKey({
+      mode: job.billingMode,
+      provider: job.provider,
+      organizationId: job.organizationId
+    });
 
     for (const targetLocale of job.targetLocales) {
       const translation = await deps.translateBatch({
@@ -295,6 +371,7 @@ export async function executeAiJob(jobId: string, deps: ExecuteAiJobDeps = defau
         sourceLocale: job.sourceLocale,
         targetLocale,
         mode: job.billingMode,
+        apiKey,
         input: sourceKeys.map((sourceKey) => ({
           key: `${sourceKey.namespace}.${sourceKey.key}`,
           sourceText: sourceKey.sourceText
@@ -335,6 +412,21 @@ export async function executeAiJob(jobId: string, deps: ExecuteAiJobDeps = defau
         totalOutputTokens
       }
     });
+    await deps.createAuditEvent({
+      organizationId: job.organizationId,
+      projectId: job.projectId,
+      actorUserId: job.initiatedByUserId,
+      action: 'ai_job.completed',
+      targetType: 'ai_job',
+      targetId: jobId,
+      payload: {
+        provider: job.provider,
+        model: job.model,
+        totalInputTokens,
+        totalOutputTokens,
+        estimatedCostUsd
+      }
+    });
 
     return {
       jobId,
@@ -345,6 +437,23 @@ export async function executeAiJob(jobId: string, deps: ExecuteAiJobDeps = defau
   } catch (error) {
     const message = error instanceof Error ? error.message : 'ai_job_execution_failed';
     await deps.markFailed(jobId, message);
+    try {
+      await deps.createAuditEvent({
+        organizationId: job.organizationId,
+        projectId: job.projectId,
+        actorUserId: job.initiatedByUserId,
+        action: 'ai_job.failed',
+        targetType: 'ai_job',
+        targetId: jobId,
+        payload: {
+          provider: job.provider,
+          model: job.model,
+          errorMessage: message
+        }
+      });
+    } catch {
+      // Do not mask original AI execution error.
+    }
     throw error;
   }
 }

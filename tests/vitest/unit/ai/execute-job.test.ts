@@ -9,6 +9,7 @@ describe('executeAiJob', () => {
         id: 'job-1',
         projectId: 'project-1',
         organizationId: 'org-1',
+        initiatedByUserId: 'user-1',
         billingMode: 'managed' as const,
         status: 'queued' as const,
         provider: 'openai' as const,
@@ -21,6 +22,7 @@ describe('executeAiJob', () => {
         { id: 'tk-1', namespace: 'common', key: 'welcome', sourceText: 'Hello' },
         { id: 'tk-2', namespace: 'common', key: 'bye', sourceText: 'Bye' }
       ]),
+      resolveApiKey: vi.fn(async () => 'managed-openai-key'),
       translateBatch: vi
         .fn()
         .mockResolvedValueOnce({
@@ -36,6 +38,7 @@ describe('executeAiJob', () => {
       persistDraftTranslations: vi.fn(async () => {}),
       markCompleted: vi.fn(async () => {}),
       createBillingEntry: vi.fn(async () => {}),
+      createAuditEvent: vi.fn(async () => {}),
       markFailed: vi.fn(async () => {})
     };
 
@@ -49,7 +52,17 @@ describe('executeAiJob', () => {
     });
 
     expect(deps.markRunning).toHaveBeenCalledWith('job-1');
+    expect(deps.resolveApiKey).toHaveBeenCalledWith({
+      mode: 'managed',
+      provider: 'openai',
+      organizationId: 'org-1'
+    });
     expect(deps.translateBatch).toHaveBeenCalledTimes(2);
+    expect(deps.translateBatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: 'managed-openai-key'
+      })
+    );
     expect(deps.persistDraftTranslations).toHaveBeenCalledTimes(2);
     expect(deps.markCompleted).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -68,6 +81,24 @@ describe('executeAiJob', () => {
         units: 39
       })
     );
+    expect(deps.createAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        projectId: 'project-1',
+        action: 'ai_job.started',
+        targetType: 'ai_job',
+        targetId: 'job-1'
+      })
+    );
+    expect(deps.createAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        projectId: 'project-1',
+        action: 'ai_job.completed',
+        targetType: 'ai_job',
+        targetId: 'job-1'
+      })
+    );
     expect(deps.markFailed).not.toHaveBeenCalled();
   });
 
@@ -77,6 +108,7 @@ describe('executeAiJob', () => {
         id: 'job-2',
         projectId: 'project-1',
         organizationId: 'org-1',
+        initiatedByUserId: null,
         billingMode: 'managed' as const,
         status: 'queued' as const,
         provider: 'openai' as const,
@@ -88,18 +120,29 @@ describe('executeAiJob', () => {
       getSourceKeys: vi.fn(async () => [
         { id: 'tk-1', namespace: 'common', key: 'welcome', sourceText: 'Hello' }
       ]),
+      resolveApiKey: vi.fn(async () => 'managed-openai-key'),
       translateBatch: vi.fn(async () => {
         throw new Error('provider_unavailable');
       }),
       persistDraftTranslations: vi.fn(async () => {}),
       markCompleted: vi.fn(async () => {}),
       createBillingEntry: vi.fn(async () => {}),
+      createAuditEvent: vi.fn(async () => {}),
       markFailed: vi.fn(async () => {})
     };
 
     await expect(executeAiJob('job-2', deps)).rejects.toThrow('provider_unavailable');
 
     expect(deps.markFailed).toHaveBeenCalledWith('job-2', 'provider_unavailable');
+    expect(deps.createAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        projectId: 'project-1',
+        action: 'ai_job.failed',
+        targetType: 'ai_job',
+        targetId: 'job-2'
+      })
+    );
     expect(deps.markCompleted).not.toHaveBeenCalled();
     expect(deps.createBillingEntry).not.toHaveBeenCalled();
   });

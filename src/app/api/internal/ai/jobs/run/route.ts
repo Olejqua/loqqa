@@ -13,6 +13,21 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function isClientConfigError(message: string): boolean {
+  return (
+    message.startsWith('managed_api_key_missing:') ||
+    message.startsWith('byok_api_key_missing:') ||
+    message.startsWith('byok_api_key_invalid:') ||
+    message === 'invalid_translation_json'
+  );
+}
+
+function getProviderErrorStatus(message: string): number {
+  if (message === 'ai_provider_rate_limited') return 429;
+  if (message === 'ai_provider_timeout') return 504;
+  return 502;
+}
+
 const defaultDeps: Deps = {
   executeAiJob
 };
@@ -44,6 +59,14 @@ export async function handleAiJobRun(request: Request, deps: Deps = defaultDeps)
 
     if (message === 'ai_job_not_queued') {
       return Response.json({ ok: false, error: message }, { status: 409 });
+    }
+
+    if (isClientConfigError(message)) {
+      return Response.json({ ok: false, error: message }, { status: 400 });
+    }
+
+    if (message.startsWith('ai_provider_')) {
+      return Response.json({ ok: false, error: message }, { status: getProviderErrorStatus(message) });
     }
 
     console.error('ai job run failed', error);

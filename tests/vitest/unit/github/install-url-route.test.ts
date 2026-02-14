@@ -16,7 +16,7 @@ describe('handleGithubInstallUrl', () => {
 
   it('returns install URL with encoded project state', async () => {
     const getInstallUrl = vi.fn((projectId: string) =>
-      `https://github.com/apps/ai-localiser/installations/new?state=${projectId}`
+      `https://github.com/apps/loqqaai/installations/new?state=${projectId}`
     );
 
     const request = new Request('http://localhost/api/internal/github/install-url?projectId=project-1');
@@ -28,7 +28,7 @@ describe('handleGithubInstallUrl', () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       ok: true,
-      installUrl: 'https://github.com/apps/ai-localiser/installations/new?state=project-1'
+      installUrl: 'https://github.com/apps/loqqaai/installations/new?state=project-1'
     });
     expect(getInstallUrl).toHaveBeenCalledWith('project-1');
   });

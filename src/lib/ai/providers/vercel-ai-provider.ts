@@ -21,6 +21,52 @@ type CreateVercelAiProviderAdapterDeps = {
   googleModelFactory: (model: string, apiKey: string) => Promise<unknown> | unknown;
 };
 
+function sanitizeRawText(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenceMatch && typeof fenceMatch[1] === 'string') {
+    return fenceMatch[1].trim();
+  }
+  return trimmed;
+}
+
+function toProviderError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : 'ai_provider_request_failed';
+
+  if (
+    message === 'managed_api_key_missing' ||
+    message.startsWith('managed_api_key_missing:') ||
+    message === 'byok_api_key_missing' ||
+    message.startsWith('byok_api_key_missing:') ||
+    message.startsWith('ai_provider_')
+  ) {
+    return new Error(message);
+  }
+
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes('rate limit') || normalized.includes('429')) {
+    return new Error('ai_provider_rate_limited');
+  }
+
+  if (normalized.includes('timeout') || normalized.includes('timed out') || normalized.includes('etimedout')) {
+    return new Error('ai_provider_timeout');
+  }
+
+  if (
+    normalized.includes('unauthorized') ||
+    normalized.includes('invalid api key') ||
+    normalized.includes('authentication') ||
+    normalized.includes('forbidden') ||
+    normalized.includes('401') ||
+    normalized.includes('403')
+  ) {
+    return new Error('ai_provider_auth_failed');
+  }
+
+  return new Error('ai_provider_request_failed');
+}
+
 function defaultGetManagedApiKey(provider: AiProviderName): string {
   const envKeyByProvider: Record<AiProviderName, string> = {
     openai: 'OPENAI_API_KEY',
@@ -87,6 +133,10 @@ export function createVercelAiProviderAdapter(
       return input.apiKey;
     }
 
+    if (input.apiKey && input.apiKey.length > 0) {
+      return input.apiKey;
+    }
+
     return deps.getManagedApiKey(input.provider);
   }
 
@@ -104,20 +154,24 @@ export function createVercelAiProviderAdapter(
 
   return {
     async translateBatch(input: AiTranslateBatchInput): Promise<AiTranslateBatchResult> {
-      const apiKey = resolveApiKey(input);
-      const model = await resolveModel(input.provider, input.model, apiKey);
-      const prompt = buildTranslationPrompt(input);
+      try {
+        const apiKey = resolveApiKey(input);
+        const model = await resolveModel(input.provider, input.model, apiKey);
+        const prompt = buildTranslationPrompt(input);
 
-      const result = await deps.generateTextFn({
-        model,
-        prompt
-      });
+        const result = await deps.generateTextFn({
+          model,
+          prompt
+        });
 
-      return {
-        rawText: result.text ?? '',
-        inputTokens: result.usage?.inputTokens ?? 0,
-        outputTokens: result.usage?.outputTokens ?? 0
-      };
+        return {
+          rawText: sanitizeRawText(result.text ?? ''),
+          inputTokens: result.usage?.inputTokens ?? 0,
+          outputTokens: result.usage?.outputTokens ?? 0
+        };
+      } catch (error) {
+        throw toProviderError(error);
+      }
     }
   };
 }

@@ -30,7 +30,7 @@ describe('postgres container integration', () => {
     'persists organization and project records with prisma',
     async () => {
       container = await new PostgreSqlContainer('postgres:16-alpine')
-        .withDatabase('ai_localiser')
+        .withDatabase('loqqaai')
         .withUsername('postgres')
         .withPassword('postgres')
         .start();
@@ -88,7 +88,7 @@ describe('postgres container integration', () => {
     'syncs clerk webhook user and membership events into prisma models',
     async () => {
       container = await new PostgreSqlContainer('postgres:16-alpine')
-        .withDatabase('ai_localiser')
+        .withDatabase('loqqaai')
         .withUsername('postgres')
         .withPassword('postgres')
         .start();
@@ -167,7 +167,7 @@ describe('postgres container integration', () => {
     'imports changed locale files from push payload into translation keys',
     async () => {
       container = await new PostgreSqlContainer('postgres:16-alpine')
-        .withDatabase('ai_localiser')
+        .withDatabase('loqqaai')
         .withUsername('postgres')
         .withPassword('postgres')
         .start();
@@ -251,7 +251,7 @@ describe('postgres container integration', () => {
     'creates and executes ai job pipeline with usage and billing persistence',
     async () => {
       container = await new PostgreSqlContainer('postgres:16-alpine')
-        .withDatabase('ai_localiser')
+        .withDatabase('loqqaai')
         .withUsername('postgres')
         .withPassword('postgres')
         .start();
@@ -387,6 +387,7 @@ describe('postgres container integration', () => {
               model: true,
               sourceLocale: true,
               targetLocales: true,
+              initiatedByUserId: true,
               status: true,
               project: {
                 select: {
@@ -405,6 +406,7 @@ describe('postgres container integration', () => {
             id: job.id,
             projectId: job.projectId,
             organizationId: job.project.organizationId,
+            initiatedByUserId: job.initiatedByUserId,
             billingMode: job.project.billingMode,
             status: job.status as 'queued' | 'running' | 'failed' | 'completed',
             provider: job.provider as 'openai' | 'anthropic' | 'google',
@@ -431,6 +433,7 @@ describe('postgres container integration', () => {
             orderBy: [{ namespace: 'asc' }, { key: 'asc' }]
           });
         },
+        resolveApiKey: async () => 'test-managed-key',
         translateBatch: async () => ({
           rawText: JSON.stringify({
             'common.welcome': 'Bonjour',
@@ -491,6 +494,19 @@ describe('postgres container integration', () => {
             }
           });
         },
+        createAuditEvent: async (input) => {
+          await prismaClient.auditEvent.create({
+            data: {
+              organizationId: input.organizationId,
+              projectId: input.projectId,
+              actorUserId: input.actorUserId ?? null,
+              action: input.action,
+              targetType: input.targetType,
+              targetId: input.targetId,
+              payload: input.payload
+            }
+          });
+        },
         markFailed: async (jobId, errorMessage) => {
           await prismaClient.aiJob.update({
             where: { id: jobId },
@@ -529,6 +545,17 @@ describe('postgres container integration', () => {
           projectId: project.id
         }
       });
+      const audits = await prismaClient.auditEvent.findMany({
+        where: {
+          organizationId: organization.id,
+          projectId: project.id,
+          targetType: 'ai_job',
+          targetId: createJobPayload.jobId
+        },
+        orderBy: {
+          createdAt: 'asc'
+        }
+      });
 
       expect(jobFromDb?.status).toBe('completed');
       expect(jobFromDb?.totalInputTokens).toBe(10);
@@ -544,6 +571,9 @@ describe('postgres container integration', () => {
       expect(billing).toHaveLength(1);
       expect(billing[0]?.units).toBe(15);
       expect(billing[0]?.provider).toBe('openai');
+      expect(audits).toHaveLength(2);
+      expect(audits[0]?.action).toBe('ai_job.started');
+      expect(audits[1]?.action).toBe('ai_job.completed');
     }
   );
 });

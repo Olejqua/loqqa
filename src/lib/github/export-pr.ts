@@ -47,7 +47,7 @@ function setNestedValue(target: Record<string, unknown>, path: string, value: st
 
 export async function exportTranslationsToPullRequest(deps: ExportDeps, input: ExportInput) {
   const now = deps.now ?? (() => new Date());
-  const branch = `ai-localiser/${input.projectId}/${formatTimestamp(now())}`;
+  const branch = `loqqaai/${input.projectId}/${formatTimestamp(now())}`;
 
   const rows = await deps.prismaClient.translation.findMany({
     where: {

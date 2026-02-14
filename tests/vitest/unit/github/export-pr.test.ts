@@ -48,7 +48,7 @@ describe('exportTranslationsToPullRequest', () => {
 
     expect(githubClient.createBranch).toHaveBeenCalledWith(
       expect.objectContaining({
-        branch: 'ai-localiser/project-1/20260212213000',
+        branch: 'loqqaai/project-1/20260212213000',
         baseBranch: 'main'
       })
     );
