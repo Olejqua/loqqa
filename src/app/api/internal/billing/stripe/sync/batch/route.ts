@@ -138,18 +138,18 @@ const defaultDeps: Deps = {
   markLedgerSyncStatus
 };
 
-export async function handleStripeBillingSyncBatch(request: Request, deps: Deps = defaultDeps) {
-  const payload = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-  const limitValue = typeof payload.limit === 'number' ? payload.limit : 20;
-  const limit = Math.max(1, Math.min(100, Math.floor(limitValue)));
-
+export async function runStripeBillingSyncBatch(
+  limit: number,
+  deps: Deps = defaultDeps
+): Promise<{ processed: number; synced: number; failed: number }> {
   const stripeSecretKey = deps.stripeSecretKey ?? process.env.STRIPE_SECRET_KEY;
   if (!isNonEmptyString(stripeSecretKey)) {
-    return Response.json({ ok: false, error: 'stripe_secret_key_missing' }, { status: 500 });
+    throw new Error('stripe_secret_key_missing');
   }
 
   const now = new Date();
-  const entries = await deps.listRetryableLedgerEntries({ limit, now });
+  const normalizedLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+  const entries = await deps.listRetryableLedgerEntries({ limit: normalizedLimit, now });
 
   let synced = 0;
   let failed = 0;
@@ -177,12 +177,30 @@ export async function handleStripeBillingSyncBatch(request: Request, deps: Deps 
     }
   }
 
-  return Response.json({
-    ok: true,
+  return {
     processed: entries.length,
     synced,
     failed
-  });
+  };
+}
+
+export async function handleStripeBillingSyncBatch(request: Request, deps: Deps = defaultDeps) {
+  const payload = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const limitValue = typeof payload.limit === 'number' ? payload.limit : 20;
+
+  try {
+    const result = await runStripeBillingSyncBatch(limitValue, deps);
+    return Response.json({
+      ok: true,
+      ...result
+    });
+  } catch (error) {
+    if ((error as Error).message === 'stripe_secret_key_missing') {
+      return Response.json({ ok: false, error: 'stripe_secret_key_missing' }, { status: 500 });
+    }
+
+    throw error;
+  }
 }
 
 export async function POST(request: Request) {

@@ -74,9 +74,11 @@ Primary references:
     - Retry policy for Stripe sync failures (attempt cap + exponential backoff)
     - `POST /api/internal/billing/stripe/sync/batch` for background retry processing
     - Unit coverage for retry policy and batch sync route
+    - `POST /api/internal/billing/stripe/sync/cron` protected scheduler trigger for periodic batch execution
+    - Unit coverage for cron trigger auth/contract
   - Next:
-    - Add full protected-endpoint integration tests for billing/BYOK routes with auth-context wiring
-    - Wire scheduler/automation trigger for periodic batch sync execution
+    - Add deployment-level scheduler config (Vercel/cron) and runbook
+    - Execute container-backed integration suite in CI with `RUN_CONTAINER_TESTS=1`
 - Phase 6 (Hardening + observability + beta readiness): Not started
 
 ## 3. Stack and Architecture
