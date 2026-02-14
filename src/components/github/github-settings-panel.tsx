@@ -65,6 +65,7 @@ function getRepoLabel(repo: RepoOption): string {
 
 export function GithubSettingsPanel() {
   const searchParams = useSearchParams();
+  const searchParamsValue = searchParams.toString();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -94,15 +95,15 @@ export function GithubSettingsPanel() {
   );
 
   useEffect(() => {
-    const nextProjectId = searchParams.get('projectId') ?? 'project-1';
+    const nextProjectId = new URLSearchParams(searchParamsValue).get('projectId') ?? 'project-1';
     if (nextProjectId !== projectId) {
       setProjectId(nextProjectId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParamsValue]);
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(searchParamsValue);
     if (projectId.trim().length > 0) {
       params.set('projectId', projectId.trim());
     } else {
@@ -110,9 +111,14 @@ export function GithubSettingsPanel() {
     }
 
     const nextQuery = params.toString();
+    const currentQuery = searchParamsValue;
+    if (currentQuery === nextQuery) {
+      return;
+    }
+
     const nextUrl = nextQuery.length > 0 ? `${pathname}?${nextQuery}` : pathname;
     router.replace(nextUrl, { scroll: false });
-  }, [pathname, projectId, router, searchParams]);
+  }, [pathname, projectId, router, searchParamsValue]);
 
   const selectedRepo = useMemo(
     () => repoOptions.find((repo) => String(repo.id) === selectedRepoId) ?? null,
